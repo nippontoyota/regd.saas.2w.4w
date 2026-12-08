@@ -63,6 +63,20 @@ def shares(df, brands):
     return total, out, by.sort_values(ascending=False)
 
 
+@app.get("/api/health")
+def health():
+    """What the server sees. Never returns secret values."""
+    out = {"supabase_url_set": bool(datasource.SUPABASE_URL),
+           "service_key_set": bool(datasource.SUPABASE_KEY),
+           "source": "supabase" if datasource.USE_SUPABASE else "sqlite"}
+    try:
+        c = data()
+        out.update(ok=True, rows=len(c["reg"]), as_of=c["as_of"])
+    except Exception as e:
+        out.update(ok=False, error=f"{type(e).__name__}: {e}")
+    return out
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).parent / "static" / "index.html")

@@ -14,6 +14,7 @@ Usage:
 import json
 import sqlite3
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -48,11 +49,18 @@ def call(method, path, body=None, prefer=None):
     req.add_header("Content-Type", "application/json")
     if prefer:
         req.add_header("Prefer", prefer)
-    try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return r.headers, r.read()
-    except urllib.error.HTTPError as e:
-        raise SystemExit(f"{method} {path} failed: {e.code} {e.read().decode()[:500]}")
+    for attempt in range(1, 6):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.headers, r.read()
+        except urllib.error.HTTPError as e:
+            raise SystemExit(f"{method} {path} failed: {e.code} {e.read().decode()[:500]}")
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            # flaky network: wait and retry the same request
+            if attempt == 5:
+                raise
+            print(f"\n  network error ({e}), retry {attempt}/4")
+            time.sleep(5 * attempt)
 
 
 def remote_count(table, query):

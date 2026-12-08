@@ -324,7 +324,18 @@ async def run(args):
         workers = list(await asyncio.gather(
             *(new_worker(browser, f"w{i + 1}") for i in range(args.workers))))
 
-        await workers[0].ensure_base(args.years[0], "Fuel")
+        # Vahan sometimes serves its default table on the first build; reload and retry.
+        for attempt in range(1, 4):
+            try:
+                await workers[0].ensure_base(args.years[0], "Fuel")
+                break
+            except Exception as e:
+                if attempt == 3:
+                    raise
+                log.warning("first table build failed (%s), reloading", str(e).splitlines()[0][:120])
+                workers[0].base = None
+                await asyncio.sleep(10)
+                await open_dashboard(workers[0].page)
         rtos = await list_rtos(workers[0].page)
         pd.DataFrame({"rto_code": [rto_code(r) for r in rtos], "label": rtos}).to_csv(
             out_dir / "rtos.csv", index=False)

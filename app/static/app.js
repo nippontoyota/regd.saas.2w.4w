@@ -12,7 +12,12 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(profile)); } 
 async function api(path, params = {}) {
   const q = new URLSearchParams(params).toString();
   const r = await fetch(`/api/${path}?${q}`);
-  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  if (!r.ok) {
+    const text = await r.text();
+    let msg = text;
+    try { msg = JSON.parse(text).detail || text; } catch {}
+    throw new Error(`${r.status} ${msg}`.slice(0, 300));
+  }
   return r.json();
 }
 function delta(v, unit = "%", suffix = "") {
@@ -184,7 +189,8 @@ async function startDashboard() {
   $("onboarding").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
   $("edit-profile").classList.remove("hidden");
-  meta = await api("meta", { segment: profile.segment });
+  try { meta = await api("meta", { segment: profile.segment }); }
+  catch (e) { $("d-note").textContent = `Couldn't load data: ${e.message}. Check /api/health.`; return; }
   $("asof").textContent = `Data as of ${new Date(meta.as_of).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`;
   $("f-period").innerHTML = [...meta.periods].reverse().map((p) => `<option value="${p.value}">${p.label}</option>`).join("");
   $("f-fuel").innerHTML = `<option value="">All fuels</option>` + meta.fuels.map((f) => `<option value="${f.value}">${f.label}</option>`).join("");

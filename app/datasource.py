@@ -78,6 +78,10 @@ def _from_supabase():
 
 
 def _from_sqlite(brand_for):
+    if not DB_PATH.exists():
+        raise RuntimeError(
+            "No data source: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY "
+            "(on Vercel: Settings → Environment Variables, then redeploy)")
     with sqlite3.connect(DB_PATH) as db:
         reg = pd.read_sql("select * from registrations", db)
         rtos = pd.read_sql("select * from rtos", db)
